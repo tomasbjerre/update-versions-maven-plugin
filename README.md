@@ -1,5 +1,7 @@
 # update-versions-maven-plugin
 
+[![Maven Central](https://img.shields.io/maven-central/v/se.bjurr.updateversions/update-versions-maven-plugin.svg?label=Maven%20Central)](https://central.sonatype.com/artifact/se.bjurr.updateversions/update-versions-maven-plugin)
+
 A Maven plugin that prints the dependencies that have newer versions available, split into what's
 declared **directly in this module** and what comes **from the parent** (inherited dependency,
 `<dependencyManagement>` entry, or imported BOM — each tagged accordingly), together with **one**
