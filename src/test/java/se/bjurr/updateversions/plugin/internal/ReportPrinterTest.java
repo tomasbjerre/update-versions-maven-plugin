@@ -102,4 +102,33 @@ Direct dependencies:
 
     assertThat(actual).isEqualTo("✅ update-versions: all dependencies are up to date");
   }
+
+  @Test
+  void listsDependenciesInheritedFromAParentInTheSameBuildUnderDirect() {
+    final List<UpdateCandidate> candidates =
+        List.of(
+            new UpdateCandidate(
+                "org.apache.commons",
+                "commons-lang3",
+                "3.1",
+                "3.22.0",
+                DependencyOrigin.PARENT,
+                true));
+
+    final String actual = new ReportPrinter().render(candidates);
+
+    assertThat(actual)
+        .isEqualTo(
+"""
+
+📝 Dependencies can be updated!
+
+Direct dependencies:
+
+  📦 org.apache.commons:commons-lang3 3.1 -> 3.22.0 (inherited)
+
+  Update with:
+
+    mvn versions:use-latest-releases""");
+  }
 }

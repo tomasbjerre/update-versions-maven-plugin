@@ -15,7 +15,35 @@ See also the Gradle equivalent, [`update-versions-gradle-plugin`](https://github
 
 ## Quick start
 
-Bind the `show-updates` goal to a lifecycle phase so it prints automatically:
+Declare the plugin with `<extensions>true</extensions>` to have the report printed as the very
+last thing in the build, after `BUILD SUCCESS`, whatever you run: `mvn package`, `mvn verify`,
+`mvn install`, ...
+
+```xml
+<plugin>
+  <groupId>se.bjurr.updateversions</groupId>
+  <artifactId>update-versions-maven-plugin</artifactId>
+  <version>1.0.0</version>
+  <extensions>true</extensions>
+</plugin>
+```
+
+In a multi-module build, all modules are merged into one report.
+
+The report is not printed, and nothing is looked up, when:
+
+- the build failed,
+- only the `clean` lifecycle (`mvn clean`), or only plugin goals (`mvn dependency:tree`), were run,
+- Maven runs quiet (`mvn -q`),
+- running in CI,
+- `skip` is set (`-DupdateVersions.skip=true` or `<configuration><skip>true</skip></configuration>`).
+
+Parameters are read from the plugin's `<configuration>`, then from `-DupdateVersions.<parameter>`,
+then from a project property of that name.
+
+### As a goal
+
+You can also bind the `show-updates` goal to a lifecycle phase instead:
 
 ```xml
 <plugin>
@@ -32,9 +60,9 @@ Bind the `show-updates` goal to a lifecycle phase so it prints automatically:
 </plugin>
 ```
 
-With no `<phase>` given, it defaults to `verify`, so it prints at the end of `mvn verify` (and
-therefore also `mvn install`/`mvn deploy`). If you want it at the end of `mvn package` instead,
-bind it explicitly:
+With no `<phase>` given, it defaults to `verify`, so it prints at the end of that module's
+`mvn verify` (and therefore also `mvn install`/`mvn deploy`), one report per module. If you want it
+in `mvn package` instead, bind it explicitly:
 
 ```xml
 <execution>
@@ -44,6 +72,9 @@ bind it explicitly:
   </goals>
 </execution>
 ```
+
+If the plugin is also declared with `<extensions>true</extensions>`, a bound goal stays quiet and
+leaves the report to the end of the build, so it is never printed twice.
 
 Or run it directly, without binding it to anything:
 

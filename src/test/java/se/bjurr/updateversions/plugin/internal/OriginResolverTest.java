@@ -8,7 +8,6 @@ import java.util.List;
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.DependencyManagement;
 import org.apache.maven.model.Model;
-import org.apache.maven.plugin.logging.SystemStreamLog;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 import se.bjurr.updateversions.plugin.model.DependencyOrigin;
@@ -35,8 +34,7 @@ class OriginResolverTest {
   }
 
   private static OriginResolver resolverFor(final MavenProject project) {
-    final BomReader bomReader =
-        new BomReader(null, null, Collections.emptyList(), new SystemStreamLog());
+    final BomReader bomReader = new BomReader(null, null, Collections.emptyList());
     return new OriginResolver(project, bomReader);
   }
 

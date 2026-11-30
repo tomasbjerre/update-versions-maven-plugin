@@ -1,8 +1,7 @@
 package se.bjurr.updateversions.plugin;
 
-import java.util.ArrayList;
 import java.util.List;
-import org.apache.maven.model.Dependency;
+import java.util.Set;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugins.annotations.Component;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
@@ -11,13 +10,10 @@ import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
-import org.eclipse.aether.repository.RemoteRepository;
-import se.bjurr.updateversions.plugin.internal.AvailableVersionFinder;
-import se.bjurr.updateversions.plugin.internal.BomReader;
 import se.bjurr.updateversions.plugin.internal.CiDetector;
-import se.bjurr.updateversions.plugin.internal.IgnoreFilter;
-import se.bjurr.updateversions.plugin.internal.OriginResolver;
+import se.bjurr.updateversions.plugin.internal.EndOfBuild;
 import se.bjurr.updateversions.plugin.internal.ReportPrinter;
+import se.bjurr.updateversions.plugin.internal.UpdateFinder;
 import se.bjurr.updateversions.plugin.model.UpdateCandidate;
 
 /**
@@ -40,6 +36,11 @@ import se.bjurr.updateversions.plugin.model.UpdateCandidate;
  *   </executions>
  * </plugin>
  * }</pre>
+ *
+ * <p>To have the report printed as the very last thing in the build instead, after {@code BUILD
+ * SUCCESS} and whatever phase was run, declare the plugin with {@code
+ * <extensions>true</extensions>} (see {@link ShowUpdatesAtEndOfBuild}). This goal then stays quiet
+ * during the build.
  */
 @Mojo(
     name = "show-updates",
@@ -54,12 +55,6 @@ public class ShowUpdatesMojo extends AbstractMojo {
 
   @Parameter(defaultValue = "${repositorySystemSession}", readonly = true, required = true)
   private RepositorySystemSession repositorySystemSession;
-
-  @Parameter(
-      defaultValue = "${project.remoteProjectRepositories}",
-      readonly = true,
-      required = true)
-  private List<RemoteRepository> remoteRepositories;
 
   /** Skips this goal entirely. */
   @Parameter(property = "updateVersions.skip", defaultValue = "false")
@@ -82,6 +77,10 @@ public class ShowUpdatesMojo extends AbstractMojo {
       this.getLog().info("update-versions: skipped");
       return;
     }
+    if (EndOfBuild.isDeferred(this.repositorySystemSession)) {
+      this.getLog().debug("update-versions: will be shown at the end of the build");
+      return;
+    }
     if (CiDetector.isRunningInCi()) {
       this.getLog()
           .info(
@@ -89,54 +88,13 @@ public class ShowUpdatesMojo extends AbstractMojo {
       return;
     }
 
-    final BomReader bomReader =
-        new BomReader(
-            this.repositorySystem,
-            this.repositorySystemSession,
-            this.remoteRepositories,
-            this.getLog());
-    final OriginResolver originResolver = new OriginResolver(this.project, bomReader);
-    final AvailableVersionFinder versionFinder =
-        new AvailableVersionFinder(
-            this.repositorySystem,
-            this.repositorySystemSession,
-            this.remoteRepositories,
-            this.allowSnapshots);
-
-    final List<UpdateCandidate> candidates = new ArrayList<>();
-    for (final Dependency dependency : this.project.getDependencies()) {
-      final OriginResolver.Resolution resolution =
-          originResolver.resolve(dependency.getGroupId(), dependency.getArtifactId());
-      if (resolution == null) {
-        continue;
-      }
-      final String currentVersion = dependency.getVersion();
-      if (IgnoreFilter.isIgnored(
-          dependency.getGroupId(),
-          dependency.getArtifactId(),
-          currentVersion,
-          this.ignoreDependenciesRegexp)) {
-        continue;
-      }
-      final String newestVersion =
-          versionFinder.findNewest(
-              dependency.getGroupId(),
-              dependency.getArtifactId(),
-              dependency.getType(),
-              currentVersion);
-      if (newestVersion == null) {
-        continue;
-      }
-      candidates.add(
-          new UpdateCandidate(
-              dependency.getGroupId(),
-              dependency.getArtifactId(),
-              currentVersion,
-              newestVersion,
-              resolution.getOrigin(),
-              resolution.isLocal()));
-    }
-
+    final List<UpdateCandidate> candidates =
+        new UpdateFinder(this.repositorySystem, this.repositorySystemSession)
+            .find(
+                this.project,
+                Set.of(UpdateFinder.gav(this.project)),
+                this.allowSnapshots,
+                this.ignoreDependenciesRegexp);
     this.getLog().info(new ReportPrinter().render(candidates));
   }
 }
