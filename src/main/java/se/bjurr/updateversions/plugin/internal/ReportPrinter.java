@@ -26,6 +26,7 @@ public class ReportPrinter {
             candidates,
             true,
             DependencyOrigin.DIRECT,
+            DependencyOrigin.PARENT,
             DependencyOrigin.DEPENDENCY_MANAGEMENT,
             DependencyOrigin.BOM),
         "mvn versions:use-latest-releases");

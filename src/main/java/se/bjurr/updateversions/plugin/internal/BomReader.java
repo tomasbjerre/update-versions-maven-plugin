@@ -14,7 +14,6 @@ import org.apache.maven.model.DependencyManagement;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Parent;
 import org.apache.maven.model.io.xpp3.MavenXpp3Reader;
-import org.apache.maven.plugin.logging.Log;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.artifact.Artifact;
@@ -22,6 +21,8 @@ import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.aether.resolution.ArtifactRequest;
 import org.eclipse.aether.resolution.ArtifactResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Resolves a BOM (or any other imported pom) and reads the versions it manages, following its own
@@ -32,12 +33,12 @@ import org.eclipse.aether.resolution.ArtifactResult;
  * covers the BOM's own {@code <properties>} and those of its ancestors, not arbitrary expressions.
  */
 public class BomReader {
+  private static final Logger LOG = LoggerFactory.getLogger(BomReader.class);
   private static final int MAX_DEPTH = 6;
 
   private final RepositorySystem repositorySystem;
   private final RepositorySystemSession session;
   private final java.util.List<RemoteRepository> remoteRepositories;
-  private final Log log;
 
   @SuppressFBWarnings(
       value = "EI_EXPOSE_REP2",
@@ -46,12 +47,10 @@ public class BomReader {
   public BomReader(
       final RepositorySystem repositorySystem,
       final RepositorySystemSession session,
-      final java.util.List<RemoteRepository> remoteRepositories,
-      final Log log) {
+      final java.util.List<RemoteRepository> remoteRepositories) {
     this.repositorySystem = repositorySystem;
     this.session = session;
     this.remoteRepositories = new ArrayList<>(remoteRepositories);
-    this.log = log;
   }
 
   /** Reads the {@code groupId:artifactId -> version} entries managed by the given BOM. */
@@ -146,7 +145,7 @@ public class BomReader {
         return new MavenXpp3Reader().read(in);
       }
     } catch (final Exception e) {
-      this.log.debug(
+      LOG.debug(
           "update-versions: could not read pom for " + groupId + ":" + artifactId + ":" + version,
           e);
       return null;

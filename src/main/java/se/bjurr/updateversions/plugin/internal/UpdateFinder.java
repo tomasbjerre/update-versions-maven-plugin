@@ -1,0 +1,92 @@
+package se.bjurr.updateversions.plugin.internal;
+
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import org.apache.maven.model.Dependency;
+import org.apache.maven.project.MavenProject;
+import org.eclipse.aether.RepositorySystem;
+import org.eclipse.aether.RepositorySystemSession;
+import se.bjurr.updateversions.plugin.model.UpdateCandidate;
+
+/**
+ * Finds the dependencies of one {@link MavenProject} that have newer versions available. Shared by
+ * the {@code show-updates} goal and the end-of-build extension.
+ */
+public class UpdateFinder {
+  private final RepositorySystem repositorySystem;
+  private final RepositorySystemSession session;
+
+  @SuppressFBWarnings(
+      value = "EI_EXPOSE_REP2",
+      justification =
+          "RepositorySystem/RepositorySystemSession are Maven-managed components, not copyable value objects")
+  public UpdateFinder(
+      final RepositorySystem repositorySystem, final RepositorySystemSession session) {
+    this.repositorySystem = repositorySystem;
+    this.session = session;
+  }
+
+  /**
+   * @param localPoms {@code groupId:artifactId:version} of the poms that count as "local", that is
+   *     whose versions are updated with {@code versions:use-latest-releases} rather than {@code
+   *     versions:update-parent}. For a single module that is the module itself; for a reactor
+   *     build it is every module in the build.
+   */
+  public List<UpdateCandidate> find(
+      final MavenProject project,
+      final Set<String> localPoms,
+      final boolean allowSnapshots,
+      final String ignoreDependenciesRegexp) {
+    final BomReader bomReader =
+        new BomReader(this.repositorySystem, this.session, project.getRemoteProjectRepositories());
+    final OriginResolver originResolver = new OriginResolver(project, bomReader);
+    final AvailableVersionFinder versionFinder =
+        new AvailableVersionFinder(
+            this.repositorySystem,
+            this.session,
+            project.getRemoteProjectRepositories(),
+            allowSnapshots);
+
+    final List<UpdateCandidate> candidates = new ArrayList<>();
+    for (final Dependency dependency : project.getDependencies()) {
+      final OriginResolver.Resolution resolution =
+          originResolver.resolve(dependency.getGroupId(), dependency.getArtifactId());
+      if (resolution == null) {
+        continue;
+      }
+      final String currentVersion = dependency.getVersion();
+      if (IgnoreFilter.isIgnored(
+          dependency.getGroupId(),
+          dependency.getArtifactId(),
+          currentVersion,
+          ignoreDependenciesRegexp)) {
+        continue;
+      }
+      final String newestVersion =
+          versionFinder.findNewest(
+              dependency.getGroupId(),
+              dependency.getArtifactId(),
+              dependency.getType(),
+              currentVersion);
+      if (newestVersion == null) {
+        continue;
+      }
+      candidates.add(
+          new UpdateCandidate(
+              dependency.getGroupId(),
+              dependency.getArtifactId(),
+              currentVersion,
+              newestVersion,
+              resolution.getOrigin(),
+              localPoms.contains(resolution.getRunLocation())));
+    }
+    return candidates;
+  }
+
+  /** The {@code groupId:artifactId:version} used to identify a pom. */
+  public static String gav(final MavenProject project) {
+    return project.getGroupId() + ":" + project.getArtifactId() + ":" + project.getVersion();
+  }
+}
