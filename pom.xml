@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>se.bjurr.maven</groupId>
+    <artifactId>bjurr-maven-plugin-parent</artifactId>
+    <version>1.2.2</version>
+  </parent>
+
+  <groupId>se.bjurr.updateversions</groupId>
+  <artifactId>update-versions-maven-plugin</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+
+  <packaging>maven-plugin</packaging>
+  <name>update-versions-maven-plugin</name>
+  <description>Maven plugin that prints updateable dependencies, split into what's declared directly in this module and what comes from the parent (inherited, dependencyManagement or imported BOM), together with one command for each group to update them.</description>
+  <url>https://github.com/tomasbjerre/update-versions-maven-plugin</url>
+  <inceptionYear>2026</inceptionYear>
+
+  <scm>
+    <developerConnection>scm:git:git@github.com:tomasbjerre/update-versions-maven-plugin.git</developerConnection>
+    <tag>HEAD</tag>
+    <url>https://github.com/tomasbjerre/update-versions-maven-plugin</url>
+  </scm>
+
+  <properties>
+    <!-- 17, not the parent's default 11, so tests can use text blocks. -->
+    <maven.compiler.target>17</maven.compiler.target>
+    <maven.compiler.source>17</maven.compiler.source>
+    <resolver.version>1.9.27</resolver.version>
+    <junit.version>5.11.3</junit.version>
+  </properties>
+
+  <dependencies>
+    <!--
+      Overrides the plexus-utils 4.1.0 inherited from the parent POM: MavenXpp3Reader (used to
+      parse a BOM's own pom.xml) needs the org.codehaus.plexus.util.xml.pull package, which 4.x
+      dropped. 3.6.0 is the last line that still has it.
+    -->
+    <dependency>
+      <groupId>org.codehaus.plexus</groupId>
+      <artifactId>plexus-utils</artifactId>
+      <version>3.6.0</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.maven.resolver</groupId>
+      <artifactId>maven-resolver-api</artifactId>
+      <version>${resolver.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.maven.resolver</groupId>
+      <artifactId>maven-resolver-util</artifactId>
+      <version>${resolver.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-plugin-plugin</artifactId>
+        <version>3.16.0</version>
+        <configuration>
+          <goalPrefix>update-versions</goalPrefix>
+          <skipErrorNoDescriptorsFound>true</skipErrorNoDescriptorsFound>
+          <helpPackageName>se.bjurr.updateversions.plugin.helpmojo</helpPackageName>
+        </configuration>
+        <executions>
+          <execution>
+            <id>mojo-descriptor</id>
+            <goals>
+              <goal>descriptor</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>update-versions-goal</id>
+            <goals>
+              <goal>helpmojo</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
