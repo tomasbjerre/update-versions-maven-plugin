@@ -42,6 +42,12 @@
       <artifactId>plexus-utils</artifactId>
       <version>4.2.0</version>
     </dependency>
+    <!-- plexus-utils 4.x moved org.codehaus.plexus.util.xml (Xpp3Dom, pull parser) here. -->
+    <dependency>
+      <groupId>org.codehaus.plexus</groupId>
+      <artifactId>plexus-xml</artifactId>
+      <version>4.1.0</version>
+    </dependency>
     <dependency>
       <groupId>org.apache.maven.resolver</groupId>
       <artifactId>maven-resolver-api</artifactId>
