@@ -22,6 +22,16 @@ public final class EndOfBuild {
    */
   public static final String DEFERRED_KEY = "se.bjurr.updateversions.reportAtEndOfBuild";
 
+  /**
+   * Set in the repository session's data by the extension when it would have printed the report
+   * but is running in CI, so that it prints a line saying so at the end of the build and a {@code
+   * show-updates} execution bound to a phase does not print that line a second time.
+   */
+  public static final String SKIPPED_IN_CI_KEY = "se.bjurr.updateversions.skippedInCi";
+
+  public static final String SKIPPED_IN_CI_MESSAGE =
+      "update-versions: running in CI, saving time by not showing updatable dependencies";
+
   private static final Set<String> CLEAN_PHASES = Set.of("pre-clean", "clean", "post-clean");
 
   private EndOfBuild() {}
@@ -29,6 +39,11 @@ public final class EndOfBuild {
   /** Whether the extension will print the report at the end of this build. */
   public static boolean isDeferred(final RepositorySystemSession session) {
     return session != null && Boolean.TRUE.equals(session.getData().get(DEFERRED_KEY));
+  }
+
+  /** Whether the extension skipped the report because it is running in CI. */
+  public static boolean isSkippedInCi(final RepositorySystemSession session) {
+    return session != null && Boolean.TRUE.equals(session.getData().get(SKIPPED_IN_CI_KEY));
   }
 
   /**

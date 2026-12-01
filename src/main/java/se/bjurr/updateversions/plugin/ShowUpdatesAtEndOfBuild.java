@@ -35,7 +35,7 @@ import se.bjurr.updateversions.plugin.model.UpdateCandidate;
  *   <li>the build failed,
  *   <li>only the {@code clean} lifecycle, or only plain plugin goals, were run,
  *   <li>Maven runs with {@code -q}, in which case nothing is resolved either,
- *   <li>running in CI,
+ *   <li>running in CI, in which case a line saying so is printed instead,
  *   <li>{@code skip} is set.
  * </ul>
  */
@@ -57,15 +57,24 @@ public class ShowUpdatesAtEndOfBuild extends AbstractMavenLifecycleParticipant {
 
   @Override
   public void afterProjectsRead(final MavenSession session) {
-    if (this.willReport(session)) {
-      session.getRepositorySession().getData().set(EndOfBuild.DEFERRED_KEY, Boolean.TRUE);
+    if (!LOG.isInfoEnabled() || !this.runsBuildLifecycle(session)) {
+      return;
     }
+    final String key =
+        CiDetector.isRunningInCi() ? EndOfBuild.SKIPPED_IN_CI_KEY : EndOfBuild.DEFERRED_KEY;
+    session.getRepositorySession().getData().set(key, Boolean.TRUE);
   }
 
   @Override
   public void afterSessionEnd(final MavenSession session) {
-    if (!EndOfBuild.isDeferred(session.getRepositorySession())
-        || session.getResult().hasExceptions()) {
+    if (session.getResult().hasExceptions()) {
+      return;
+    }
+    if (EndOfBuild.isSkippedInCi(session.getRepositorySession())) {
+      LOG.info(EndOfBuild.SKIPPED_IN_CI_MESSAGE);
+      return;
+    }
+    if (!EndOfBuild.isDeferred(session.getRepositorySession())) {
       return;
     }
     try {
@@ -75,10 +84,7 @@ public class ShowUpdatesAtEndOfBuild extends AbstractMavenLifecycleParticipant {
     }
   }
 
-  private boolean willReport(final MavenSession session) {
-    if (!LOG.isInfoEnabled() || CiDetector.isRunningInCi()) {
-      return false;
-    }
+  private boolean runsBuildLifecycle(final MavenSession session) {
     List<String> goals = session.getGoals();
     if (goals.isEmpty() && session.getTopLevelProject() != null) {
       final String defaultGoal = session.getTopLevelProject().getDefaultGoal();
