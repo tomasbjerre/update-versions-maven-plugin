@@ -99,7 +99,8 @@ public class UpdateFinder {
               newestVersion,
               resolution.getOrigin(),
               localPoms.contains(resolution.getRunLocation()),
-              ArtifactKind.DEPENDENCY));
+              ArtifactKind.DEPENDENCY,
+              resolution.isVersionProperty()));
     }
   }
 
@@ -136,7 +137,8 @@ public class UpdateFinder {
               newestVersion,
               resolution.getOrigin(),
               localPoms.contains(resolution.getRunLocation()),
-              ArtifactKind.PLUGIN));
+              ArtifactKind.PLUGIN,
+              resolution.isVersionProperty()));
     }
   }
 

@@ -2,6 +2,7 @@ package se.bjurr.updateversions.plugin;
 
 import java.util.List;
 import java.util.Set;
+import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugins.annotations.Component;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
@@ -14,6 +15,7 @@ import se.bjurr.updateversions.plugin.internal.CiDetector;
 import se.bjurr.updateversions.plugin.internal.EndOfBuild;
 import se.bjurr.updateversions.plugin.internal.ReportPrinter;
 import se.bjurr.updateversions.plugin.internal.UpdateFinder;
+import se.bjurr.updateversions.plugin.internal.WrapperDetector;
 import se.bjurr.updateversions.plugin.model.UpdateCandidate;
 
 /**
@@ -50,6 +52,8 @@ import se.bjurr.updateversions.plugin.model.UpdateCandidate;
 public class ShowUpdatesMojo extends AbstractMojo {
 
   @Component private MavenProject project;
+
+  @Component private MavenSession session;
 
   @Component private RepositorySystem repositorySystem;
 
@@ -95,6 +99,7 @@ public class ShowUpdatesMojo extends AbstractMojo {
                 Set.of(UpdateFinder.gav(this.project)),
                 this.allowSnapshots,
                 this.ignoreDependenciesRegexp);
-    this.getLog().info(new ReportPrinter().render(candidates));
+    final String mvnCommand = WrapperDetector.mvnCommand(this.session.getExecutionRootDirectory());
+    this.getLog().info(new ReportPrinter().render(candidates, mvnCommand));
   }
 }

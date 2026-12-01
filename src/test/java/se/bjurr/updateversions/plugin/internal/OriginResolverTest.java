@@ -102,6 +102,31 @@ class OriginResolverTest {
   }
 
   @Test
+  void dependencyVersionExpressedAsPropertyIsFlagged() {
+    final Model model = new Model();
+    model.setDependencies(
+        List.of(dependency("org.apache.commons", "commons-lang3", "${commons-lang3.version}")));
+    final MavenProject project = project("com.example", "my-app", "1.0", model);
+
+    final OriginResolver.Resolution resolution =
+        resolverFor(project).resolve("org.apache.commons", "commons-lang3");
+
+    assertThat(resolution.isVersionProperty()).isTrue();
+  }
+
+  @Test
+  void literalDependencyVersionIsNotFlaggedAsProperty() {
+    final Model model = new Model();
+    model.setDependencies(List.of(dependency("org.apache.commons", "commons-lang3", "3.1")));
+    final MavenProject project = project("com.example", "my-app", "1.0", model);
+
+    final OriginResolver.Resolution resolution =
+        resolverFor(project).resolve("org.apache.commons", "commons-lang3");
+
+    assertThat(resolution.isVersionProperty()).isFalse();
+  }
+
+  @Test
   void undeclaredDependencyIsNull() {
     final Model model = new Model();
     model.setDependencies(new ArrayList<>());
@@ -124,6 +149,20 @@ class OriginResolverTest {
     assertThat(resolution.getOrigin()).isEqualTo(DependencyOrigin.DIRECT);
     assertThat(resolution.isLocal()).isTrue();
     assertThat(resolution.getRunLocation()).isEqualTo("com.example:my-app:1.0");
+  }
+
+  @Test
+  void pluginVersionExpressedAsPropertyIsFlagged() {
+    final Model model = new Model();
+    final Build build = new Build();
+    build.setPlugins(List.of(plugin("com.spotify.fmt", "fmt-maven-plugin", "${fmt.version}")));
+    model.setBuild(build);
+    final MavenProject project = project("com.example", "my-app", "1.0", model);
+
+    final OriginResolver.Resolution resolution =
+        resolverFor(project).resolvePlugin("com.spotify.fmt", "fmt-maven-plugin");
+
+    assertThat(resolution.isVersionProperty()).isTrue();
   }
 
   @Test

@@ -21,6 +21,7 @@ import se.bjurr.updateversions.plugin.internal.CiDetector;
 import se.bjurr.updateversions.plugin.internal.EndOfBuild;
 import se.bjurr.updateversions.plugin.internal.ReportPrinter;
 import se.bjurr.updateversions.plugin.internal.UpdateFinder;
+import se.bjurr.updateversions.plugin.internal.WrapperDetector;
 import se.bjurr.updateversions.plugin.model.UpdateCandidate;
 
 /**
@@ -110,7 +111,8 @@ public class ShowUpdatesAtEndOfBuild extends AbstractMavenLifecycleParticipant {
           finder.find(project, reactorPoms, allowSnapshots, ignoreDependenciesRegexp));
     }
     if (checkedAny) {
-      LOG.info(new ReportPrinter().render(EndOfBuild.merge(candidates)));
+      final String mvnCommand = WrapperDetector.mvnCommand(session.getExecutionRootDirectory());
+      LOG.info(new ReportPrinter().render(EndOfBuild.merge(candidates), mvnCommand));
     }
   }
 

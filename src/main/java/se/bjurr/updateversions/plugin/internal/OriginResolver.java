@@ -48,11 +48,21 @@ public class OriginResolver {
     private final DependencyOrigin origin;
     private final String runLocation;
     private final boolean local;
+    private final boolean versionIsProperty;
 
     Resolution(final DependencyOrigin origin, final String runLocation, final boolean local) {
+      this(origin, runLocation, local, false);
+    }
+
+    Resolution(
+        final DependencyOrigin origin,
+        final String runLocation,
+        final boolean local,
+        final boolean versionIsProperty) {
       this.origin = origin;
       this.runLocation = runLocation;
       this.local = local;
+      this.versionIsProperty = versionIsProperty;
     }
 
     public DependencyOrigin getOrigin() {
@@ -68,6 +78,14 @@ public class OriginResolver {
     public boolean isLocal() {
       return this.local;
     }
+
+    /**
+     * Whether the declaration that controls this version uses a {@code ${property}} placeholder
+     * rather than a literal version string.
+     */
+    public boolean isVersionProperty() {
+      return this.versionIsProperty;
+    }
   }
 
   public Resolution resolve(final String groupId, final String artifactId) {
@@ -79,7 +97,10 @@ public class OriginResolver {
         final boolean isSelf = level == this.project;
         if (declared.getVersion() != null && !declared.getVersion().trim().isEmpty()) {
           return new Resolution(
-              isSelf ? DependencyOrigin.DIRECT : DependencyOrigin.PARENT, gav(level), isSelf);
+              isSelf ? DependencyOrigin.DIRECT : DependencyOrigin.PARENT,
+              gav(level),
+              isSelf,
+              isPropertyVersion(declared.getVersion()));
         }
         final Resolution managed = this.findManagedVersion(level, groupId, artifactId);
         if (managed != null) {
@@ -104,7 +125,10 @@ public class OriginResolver {
         final boolean isSelf = level == this.project;
         if (declared.getVersion() != null && !declared.getVersion().trim().isEmpty()) {
           return new Resolution(
-              isSelf ? DependencyOrigin.DIRECT : DependencyOrigin.PARENT, gav(level), isSelf);
+              isSelf ? DependencyOrigin.DIRECT : DependencyOrigin.PARENT,
+              gav(level),
+              isSelf,
+              isPropertyVersion(declared.getVersion()));
         }
         final Resolution managed = this.findManagedPluginVersion(level, groupId, artifactId);
         if (managed != null) {
@@ -129,7 +153,10 @@ public class OriginResolver {
             findManaged(dependencyManagement.getDependencies(), groupId, artifactId);
         if (direct != null) {
           return new Resolution(
-              DependencyOrigin.DEPENDENCY_MANAGEMENT, gav(level), level == this.project);
+              DependencyOrigin.DEPENDENCY_MANAGEMENT,
+              gav(level),
+              level == this.project,
+              isPropertyVersion(direct.getVersion()));
         }
         for (final Dependency entry : dependencyManagement.getDependencies()) {
           if (isImport(entry)) {
@@ -161,12 +188,20 @@ public class OriginResolver {
             && managed.getVersion() != null
             && !managed.getVersion().trim().isEmpty()) {
           return new Resolution(
-              DependencyOrigin.DEPENDENCY_MANAGEMENT, gav(level), level == this.project);
+              DependencyOrigin.DEPENDENCY_MANAGEMENT,
+              gav(level),
+              level == this.project,
+              isPropertyVersion(managed.getVersion()));
         }
       }
       level = level.getParent();
     }
     return null;
+  }
+
+  /** Whether a raw, uninterpolated version string is a single {@code ${property}} placeholder. */
+  private static boolean isPropertyVersion(final String version) {
+    return version != null && SINGLE_PROPERTY.matcher(version.trim()).matches();
   }
 
   private static String interpolateWithProjectProperties(

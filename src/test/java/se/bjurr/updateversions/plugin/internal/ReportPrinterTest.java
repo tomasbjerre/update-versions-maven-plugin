@@ -70,7 +70,7 @@ Direct:
 
   Update with:
 
-    mvn versions:use-latest-releases
+    mvn versions:use-latest-releases -DprocessPlugins=true
 
 From parent:
 
@@ -149,7 +149,7 @@ Direct:
 
   Update with:
 
-    mvn versions:use-latest-releases""");
+    mvn versions:use-latest-releases -DprocessPlugins=true""");
   }
 
   @Test
@@ -187,5 +187,151 @@ Direct:
   Update with:
 
     mvn versions:use-latest-releases""");
+  }
+
+  @Test
+  void suggestsUpdatePropertiesForAPropertyPinnedPlugin() {
+    final List<UpdateCandidate> candidates =
+        List.of(
+            new UpdateCandidate(
+                "se.bjurr.violations",
+                "violations-maven-plugin",
+                "3.3.0",
+                "3.4.2",
+                DependencyOrigin.DIRECT,
+                true,
+                ArtifactKind.PLUGIN,
+                true));
+
+    final String actual = new ReportPrinter().render(candidates);
+
+    assertThat(actual)
+        .isEqualTo(
+"""
+
+📝 Dependencies and plugins can be updated!
+
+Direct:
+
+  📦 se.bjurr.violations:violations-maven-plugin 3.3.0 -> 3.4.2 (plugin)
+
+  Update with:
+
+    mvn versions:update-properties""");
+  }
+
+  @Test
+  void suggestsUpdatePropertiesForAPropertyPinnedDependency() {
+    final List<UpdateCandidate> candidates =
+        List.of(
+            new UpdateCandidate(
+                "com.google.guava",
+                "guava",
+                "20.0",
+                "33.8.0-jre",
+                DependencyOrigin.DIRECT,
+                true,
+                ArtifactKind.DEPENDENCY,
+                true));
+
+    final String actual = new ReportPrinter().render(candidates);
+
+    assertThat(actual)
+        .isEqualTo(
+"""
+
+📝 Dependencies and plugins can be updated!
+
+Direct:
+
+  📦 com.google.guava:guava 20.0 -> 33.8.0-jre
+
+  Update with:
+
+    mvn versions:update-properties""");
+  }
+
+  @Test
+  void suggestsBothCommandsWhenDirectMixesPropertyAndLiteralVersions() {
+    final List<UpdateCandidate> candidates =
+        List.of(
+            new UpdateCandidate(
+                "se.bjurr.violations",
+                "violations-maven-plugin",
+                "3.3.0",
+                "3.4.2",
+                DependencyOrigin.DIRECT,
+                true,
+                ArtifactKind.PLUGIN,
+                true),
+            new UpdateCandidate(
+                "com.google.guava",
+                "guava",
+                "20.0",
+                "33.8.0-jre",
+                DependencyOrigin.DIRECT,
+                true,
+                ArtifactKind.DEPENDENCY,
+                false));
+
+    final String actual = new ReportPrinter().render(candidates);
+
+    assertThat(actual)
+        .isEqualTo(
+"""
+
+📝 Dependencies and plugins can be updated!
+
+Direct:
+
+  📦 com.google.guava:guava 20.0 -> 33.8.0-jre
+  📦 se.bjurr.violations:violations-maven-plugin 3.3.0 -> 3.4.2 (plugin)
+
+  Update with:
+
+    mvn versions:use-latest-releases \\
+      && mvn versions:update-properties""");
+  }
+
+  @Test
+  void suggestsMvnwWhenAWrapperCommandIsGiven() {
+    final List<UpdateCandidate> candidates =
+        List.of(
+            new UpdateCandidate(
+                "se.bjurr.violations",
+                "violations-maven-plugin",
+                "3.3.0",
+                "3.4.2",
+                DependencyOrigin.DIRECT,
+                true,
+                ArtifactKind.PLUGIN,
+                true),
+            new UpdateCandidate(
+                "com.google.guava",
+                "guava",
+                "20.0",
+                "33.8.0-jre",
+                DependencyOrigin.DIRECT,
+                true,
+                ArtifactKind.DEPENDENCY,
+                false));
+
+    final String actual = new ReportPrinter().render(candidates, "./mvnw");
+
+    assertThat(actual)
+        .isEqualTo(
+"""
+
+📝 Dependencies and plugins can be updated!
+
+Direct:
+
+  📦 com.google.guava:guava 20.0 -> 33.8.0-jre
+  📦 se.bjurr.violations:violations-maven-plugin 3.3.0 -> 3.4.2 (plugin)
+
+  Update with:
+
+    ./mvnw versions:use-latest-releases \\
+      && ./mvnw versions:update-properties""");
   }
 }

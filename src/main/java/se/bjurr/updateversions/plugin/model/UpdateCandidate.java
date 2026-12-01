@@ -11,6 +11,7 @@ public class UpdateCandidate {
   private final DependencyOrigin origin;
   private final boolean local;
   private final ArtifactKind kind;
+  private final boolean versionIsProperty;
 
   public UpdateCandidate(
       final String groupId,
@@ -20,6 +21,18 @@ public class UpdateCandidate {
       final DependencyOrigin origin,
       final boolean local,
       final ArtifactKind kind) {
+    this(groupId, artifactId, currentVersion, newestVersion, origin, local, kind, false);
+  }
+
+  public UpdateCandidate(
+      final String groupId,
+      final String artifactId,
+      final String currentVersion,
+      final String newestVersion,
+      final DependencyOrigin origin,
+      final boolean local,
+      final ArtifactKind kind,
+      final boolean versionIsProperty) {
     this.groupId = groupId;
     this.artifactId = artifactId;
     this.currentVersion = currentVersion;
@@ -27,6 +40,7 @@ public class UpdateCandidate {
     this.origin = origin;
     this.local = local;
     this.kind = kind;
+    this.versionIsProperty = versionIsProperty;
   }
 
   public String getGa() {
@@ -53,5 +67,14 @@ public class UpdateCandidate {
   /** Whether this is a project dependency or a build/plugin-management plugin. */
   public ArtifactKind getKind() {
     return this.kind;
+  }
+
+  /**
+   * Whether the version controlling this dependency/plugin is a {@code ${property}} placeholder
+   * rather than a literal version string. {@code versions:use-latest-releases} and {@code
+   * versions:use-next-releases} skip these; they need {@code versions:update-properties} instead.
+   */
+  public boolean isVersionProperty() {
+    return this.versionIsProperty;
   }
 }
