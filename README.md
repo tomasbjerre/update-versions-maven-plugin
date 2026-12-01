@@ -25,7 +25,7 @@ last thing in the build, after `BUILD SUCCESS`, whatever you run: `mvn package`,
 <plugin>
   <groupId>se.bjurr.updateversions</groupId>
   <artifactId>update-versions-maven-plugin</artifactId>
-  <version>1.0.0</version>
+  <version>x</version>
   <extensions>true</extensions>
 </plugin>
 ```
@@ -51,7 +51,7 @@ You can also bind the `show-updates` goal to a lifecycle phase instead:
 <plugin>
   <groupId>se.bjurr.updateversions</groupId>
   <artifactId>update-versions-maven-plugin</artifactId>
-  <version>1.0.0</version>
+  <version>x</version>
   <executions>
     <execution>
       <goals>
