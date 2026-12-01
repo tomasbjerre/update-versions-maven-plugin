@@ -73,7 +73,9 @@ public final class EndOfBuild {
   }
 
   private static String versionKey(final UpdateCandidate candidate) {
-    return candidate.getGa()
+    return candidate.getKind()
+        + ":"
+        + candidate.getGa()
         + ":"
         + candidate.getCurrentVersion()
         + ":"

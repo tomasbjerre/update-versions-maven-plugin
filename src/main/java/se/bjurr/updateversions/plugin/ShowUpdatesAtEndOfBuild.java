@@ -42,8 +42,7 @@ import se.bjurr.updateversions.plugin.model.UpdateCandidate;
 @Singleton
 public class ShowUpdatesAtEndOfBuild extends AbstractMavenLifecycleParticipant {
   private static final Logger LOG = LoggerFactory.getLogger(ShowUpdatesAtEndOfBuild.class);
-  private static final String PLUGIN_KEY =
-      "se.bjurr.updateversions:update-versions-maven-plugin";
+  private static final String PLUGIN_KEY = "se.bjurr.updateversions:update-versions-maven-plugin";
 
   private final RepositorySystem repositorySystem;
 

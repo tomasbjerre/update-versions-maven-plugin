@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import se.bjurr.updateversions.plugin.model.ArtifactKind;
 import se.bjurr.updateversions.plugin.model.DependencyOrigin;
 import se.bjurr.updateversions.plugin.model.UpdateCandidate;
 
@@ -14,28 +15,45 @@ class ReportPrinterTest {
     final List<UpdateCandidate> candidates =
         List.of(
             new UpdateCandidate(
-                "com.google.guava", "guava", "20.0", "33.8.0-jre", DependencyOrigin.DIRECT, true),
+                "com.google.guava",
+                "guava",
+                "20.0",
+                "33.8.0-jre",
+                DependencyOrigin.DIRECT,
+                true,
+                ArtifactKind.DEPENDENCY),
             new UpdateCandidate(
                 "org.apache.commons",
                 "commons-lang3",
                 "3.1",
                 "3.22.0",
                 DependencyOrigin.PARENT,
-                false),
+                false,
+                ArtifactKind.DEPENDENCY),
             new UpdateCandidate(
                 "commons-io",
                 "commons-io",
                 "2.6",
                 "2.22.0",
                 DependencyOrigin.DEPENDENCY_MANAGEMENT,
-                false),
+                false,
+                ArtifactKind.DEPENDENCY),
             new UpdateCandidate(
                 "com.fasterxml.jackson.core",
                 "jackson-databind",
                 "2.9.0",
                 "2.23.0",
                 DependencyOrigin.BOM,
-                false));
+                false,
+                ArtifactKind.DEPENDENCY),
+            new UpdateCandidate(
+                "com.spotify.fmt",
+                "fmt-maven-plugin",
+                "2.28",
+                "2.29",
+                DependencyOrigin.DIRECT,
+                true,
+                ArtifactKind.PLUGIN));
 
     final String actual = new ReportPrinter().render(candidates);
 
@@ -43,11 +61,12 @@ class ReportPrinterTest {
         .isEqualTo(
 """
 
-📝 Dependencies can be updated!
+📝 Dependencies and plugins can be updated!
 
-Direct dependencies:
+Direct:
 
   📦 com.google.guava:guava 20.0 -> 33.8.0-jre
+  📦 com.spotify.fmt:fmt-maven-plugin 2.28 -> 2.29 (plugin)
 
   Update with:
 
@@ -69,14 +88,21 @@ From parent:
     final List<UpdateCandidate> candidates =
         List.of(
             new UpdateCandidate(
-                "com.google.guava", "guava", "20.0", "33.8.0-jre", DependencyOrigin.DIRECT, true),
+                "com.google.guava",
+                "guava",
+                "20.0",
+                "33.8.0-jre",
+                DependencyOrigin.DIRECT,
+                true,
+                ArtifactKind.DEPENDENCY),
             new UpdateCandidate(
                 "commons-io",
                 "commons-io",
                 "2.6",
                 "2.22.0",
                 DependencyOrigin.DEPENDENCY_MANAGEMENT,
-                true));
+                true,
+                ArtifactKind.DEPENDENCY));
 
     final String actual = new ReportPrinter().render(candidates);
 
@@ -84,9 +110,9 @@ From parent:
         .isEqualTo(
 """
 
-📝 Dependencies can be updated!
+📝 Dependencies and plugins can be updated!
 
-Direct dependencies:
+Direct:
 
   📦 com.google.guava:guava 20.0 -> 33.8.0-jre
   📦 commons-io:commons-io 2.6 -> 2.22.0 (dependencyManagement)
@@ -97,10 +123,40 @@ Direct dependencies:
   }
 
   @Test
+  void pluginManagedVersionIsLabelledPluginManagement() {
+    final List<UpdateCandidate> candidates =
+        List.of(
+            new UpdateCandidate(
+                "com.spotify.fmt",
+                "fmt-maven-plugin",
+                "2.28",
+                "2.29",
+                DependencyOrigin.DEPENDENCY_MANAGEMENT,
+                true,
+                ArtifactKind.PLUGIN));
+
+    final String actual = new ReportPrinter().render(candidates);
+
+    assertThat(actual)
+        .isEqualTo(
+"""
+
+📝 Dependencies and plugins can be updated!
+
+Direct:
+
+  📦 com.spotify.fmt:fmt-maven-plugin 2.28 -> 2.29 (pluginManagement)
+
+  Update with:
+
+    mvn versions:use-latest-releases""");
+  }
+
+  @Test
   void rendersUpToDateMessageWhenNothingToUpdate() {
     final String actual = new ReportPrinter().render(List.of());
 
-    assertThat(actual).isEqualTo("✅ update-versions: all dependencies are up to date");
+    assertThat(actual).isEqualTo("✅ update-versions: all dependencies and plugins are up to date");
   }
 
   @Test
@@ -113,7 +169,8 @@ Direct dependencies:
                 "3.1",
                 "3.22.0",
                 DependencyOrigin.PARENT,
-                true));
+                true,
+                ArtifactKind.DEPENDENCY));
 
     final String actual = new ReportPrinter().render(candidates);
 
@@ -121,9 +178,9 @@ Direct dependencies:
         .isEqualTo(
 """
 
-📝 Dependencies can be updated!
+📝 Dependencies and plugins can be updated!
 
-Direct dependencies:
+Direct:
 
   📦 org.apache.commons:commons-lang3 3.1 -> 3.22.0 (inherited)
 

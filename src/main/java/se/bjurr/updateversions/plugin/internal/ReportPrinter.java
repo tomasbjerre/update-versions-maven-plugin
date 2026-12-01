@@ -3,25 +3,27 @@ package se.bjurr.updateversions.plugin.internal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import se.bjurr.updateversions.plugin.model.ArtifactKind;
 import se.bjurr.updateversions.plugin.model.DependencyOrigin;
 import se.bjurr.updateversions.plugin.model.UpdateCandidate;
 
 /**
  * Renders {@link UpdateCandidate}s as a single block of text: what's declared directly in this
  * module versus everything that comes from a parent POM, tagged with which kind of relationship
- * each one is, with one update command per group rather than one per dependency.
+ * each one is, with one update command per group rather than one per dependency or plugin.
  */
 public class ReportPrinter {
-  private static final String UP_TO_DATE = "✅ update-versions: all dependencies are up to date";
+  private static final String UP_TO_DATE =
+      "✅ update-versions: all dependencies and plugins are up to date";
 
   public String render(final List<UpdateCandidate> candidates) {
     if (candidates.isEmpty()) {
       return UP_TO_DATE;
     }
-    final StringBuilder sb = new StringBuilder("\n📝 Dependencies can be updated!");
+    final StringBuilder sb = new StringBuilder("\n📝 Dependencies and plugins can be updated!");
     this.appendGroup(
         sb,
-        "Direct dependencies",
+        "Direct",
         select(
             candidates,
             true,
@@ -71,22 +73,23 @@ public class ReportPrinter {
           .append(item.getCurrentVersion())
           .append(" -> ")
           .append(item.getNewestVersion())
-          .append(suffix(item.getOrigin()))
+          .append(suffix(item.getOrigin(), item.getKind()))
           .append('\n');
     }
     sb.append("\n  Update with:\n\n    ").append(command);
   }
 
-  private static String suffix(final DependencyOrigin origin) {
+  private static String suffix(final DependencyOrigin origin, final ArtifactKind kind) {
+    final boolean isPlugin = kind == ArtifactKind.PLUGIN;
     switch (origin) {
       case PARENT:
         return " (inherited)";
       case DEPENDENCY_MANAGEMENT:
-        return " (dependencyManagement)";
+        return isPlugin ? " (pluginManagement)" : " (dependencyManagement)";
       case BOM:
         return " (imported BOM)";
       default:
-        return "";
+        return isPlugin ? " (plugin)" : "";
     }
   }
 }

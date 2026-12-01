@@ -1,6 +1,8 @@
 package se.bjurr.updateversions.plugin.model;
 
-/** A dependency for which a newer version was found, plus where its version comes from. */
+/**
+ * A dependency or plugin for which a newer version was found, plus where its version comes from.
+ */
 public class UpdateCandidate {
   private final String groupId;
   private final String artifactId;
@@ -8,6 +10,7 @@ public class UpdateCandidate {
   private final String newestVersion;
   private final DependencyOrigin origin;
   private final boolean local;
+  private final ArtifactKind kind;
 
   public UpdateCandidate(
       final String groupId,
@@ -15,13 +18,15 @@ public class UpdateCandidate {
       final String currentVersion,
       final String newestVersion,
       final DependencyOrigin origin,
-      final boolean local) {
+      final boolean local,
+      final ArtifactKind kind) {
     this.groupId = groupId;
     this.artifactId = artifactId;
     this.currentVersion = currentVersion;
     this.newestVersion = newestVersion;
     this.origin = origin;
     this.local = local;
+    this.kind = kind;
   }
 
   public String getGa() {
@@ -43,5 +48,10 @@ public class UpdateCandidate {
   /** Whether the pom controlling this version is this module's own, as opposed to an ancestor. */
   public boolean isLocal() {
     return this.local;
+  }
+
+  /** Whether this is a project dependency or a build/plugin-management plugin. */
+  public ArtifactKind getKind() {
+    return this.kind;
   }
 }
