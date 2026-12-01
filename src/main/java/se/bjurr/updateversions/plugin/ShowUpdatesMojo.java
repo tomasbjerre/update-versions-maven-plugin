@@ -85,10 +85,12 @@ public class ShowUpdatesMojo extends AbstractMojo {
       this.getLog().debug("update-versions: will be shown at the end of the build");
       return;
     }
+    if (EndOfBuild.isSkippedInCi(this.repositorySystemSession)) {
+      this.getLog().debug("update-versions: skipping in CI will be logged at the end of the build");
+      return;
+    }
     if (CiDetector.isRunningInCi()) {
-      this.getLog()
-          .info(
-              "update-versions: running in CI, saving time by not showing updatable dependencies");
+      this.getLog().info(EndOfBuild.SKIPPED_IN_CI_MESSAGE);
       return;
     }
 
