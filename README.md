@@ -120,6 +120,40 @@ When everything is current:
 [INFO] ✅ update-versions: all dependencies are up to date
 ```
 
+## Only updating to stable versions
+
+The report only lists stable versions, but the suggested `mvn versions:use-latest-releases` only
+skips SNAPSHOTs. Maven treats versions like `2.0.0-beta1`, `3.1-RC2` or `5.0-M1` as releases, so
+the command may pick one of those. To have `versions-maven-plugin` (2.13.0+) ignore them, give it
+one or more regexes of versions to ignore.
+
+On the command line:
+
+```bash
+mvn versions:use-latest-releases \
+  -Dmaven.version.ignore='(?i).*[.-](alpha|beta|rc|cr|m|milestone|preview|ea)[.-]?\d*([.-].*)?'
+```
+
+Or permanently, in the `pom.xml`:
+
+```xml
+<plugin>
+  <groupId>org.codehaus.mojo</groupId>
+  <artifactId>versions-maven-plugin</artifactId>
+  <version>x</version>
+  <configuration>
+    <ruleSet>
+      <ignoreVersions>
+        <ignoreVersion>
+          <type>regex</type>
+          <version>(?i).*[.-](alpha|beta|rc|cr|m|milestone|preview|ea)[.-]?\d*([.-].*)?</version>
+        </ignoreVersion>
+      </ignoreVersions>
+    </ruleSet>
+  </configuration>
+</plugin>
+```
+
 ## How it works
 
 For every dependency actually in effect on the project (`MavenProject.getDependencies()`), the
