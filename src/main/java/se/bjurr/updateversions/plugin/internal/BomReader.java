@@ -5,10 +5,12 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.DependencyManagement;
 import org.apache.maven.model.Model;
@@ -31,23 +33,43 @@ import org.slf4j.LoggerFactory;
  *
  * <p>This is a best-effort reader: it does not evaluate profiles, and property interpolation only
  * covers the BOM's own {@code <properties>} and those of its ancestors, not arbitrary expressions.
+ *
+ * <p>Parsed poms and the versions each BOM manages are kept in a {@link Cache}, shared for the
+ * whole Maven session, so that a BOM is read once rather than once for every dependency it
+ * manages, in every module.
  */
 public class BomReader {
   private static final Logger LOG = LoggerFactory.getLogger(BomReader.class);
   private static final int MAX_DEPTH = 6;
 
+  /** Poms read, and the versions each BOM manages, by {@code groupId:artifactId:version}. */
+  public static final class Cache {
+    private final Map<String, Model> models = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, String>> managedVersions = new ConcurrentHashMap<>();
+  }
+
+  private final Cache cache;
   private final RepositorySystem repositorySystem;
   private final RepositorySystemSession session;
   private final java.util.List<RemoteRepository> remoteRepositories;
 
-  @SuppressFBWarnings(
-      value = "EI_EXPOSE_REP2",
-      justification =
-          "RepositorySystem/RepositorySystemSession are Maven-managed components, not copyable value objects")
   public BomReader(
       final RepositorySystem repositorySystem,
       final RepositorySystemSession session,
       final java.util.List<RemoteRepository> remoteRepositories) {
+    this(new Cache(), repositorySystem, session, remoteRepositories);
+  }
+
+  @SuppressFBWarnings(
+      value = "EI_EXPOSE_REP2",
+      justification =
+          "RepositorySystem/RepositorySystemSession are Maven-managed components; the cache is shared")
+  public BomReader(
+      final Cache cache,
+      final RepositorySystem repositorySystem,
+      final RepositorySystemSession session,
+      final java.util.List<RemoteRepository> remoteRepositories) {
+    this.cache = cache;
     this.repositorySystem = repositorySystem;
     this.session = session;
     this.remoteRepositories = new ArrayList<>(remoteRepositories);
@@ -56,9 +78,16 @@ public class BomReader {
   /** Reads the {@code groupId:artifactId -> version} entries managed by the given BOM. */
   public Map<String, String> readManagedVersions(
       final String groupId, final String artifactId, final String version) {
+    final String key = groupId + ":" + artifactId + ":" + version;
+    final Map<String, String> cached = this.cache.managedVersions.get(key);
+    if (cached != null) {
+      return cached;
+    }
     final Map<String, String> managed = new HashMap<>();
     this.readInto(managed, groupId, artifactId, version, new HashSet<>(), 0);
-    return managed;
+    final Map<String, String> result = Collections.unmodifiableMap(managed);
+    this.cache.managedVersions.put(key, result);
+    return result;
   }
 
   private void readInto(
@@ -135,6 +164,19 @@ public class BomReader {
     if (groupId == null || artifactId == null || version == null) {
       return null;
     }
+    final String key = groupId + ":" + artifactId + ":" + version;
+    final Model cached = this.cache.models.get(key);
+    if (cached != null) {
+      return cached;
+    }
+    final Model model = this.readModel(groupId, artifactId, version);
+    if (model != null) {
+      this.cache.models.put(key, model);
+    }
+    return model;
+  }
+
+  private Model readModel(final String groupId, final String artifactId, final String version) {
     try {
       final Artifact pomArtifact = new DefaultArtifact(groupId, artifactId, "pom", version);
       final ArtifactRequest request =

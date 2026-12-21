@@ -4,6 +4,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.project.MavenProject;
@@ -15,6 +16,10 @@ import se.bjurr.updateversions.plugin.model.UpdateCandidate;
 /**
  * Finds the dependencies and build plugins of one {@link MavenProject} that have newer versions
  * available. Shared by the {@code show-updates} goal and the end-of-build extension.
+ *
+ * <p>Working out where each version is declared is quick and local; looking up newer versions is
+ * not, so those lookups are all started first and run in parallel, sharing one {@link
+ * VersionLookup} for the whole Maven session.
  */
 public class UpdateFinder {
   private static final String DEFAULT_PLUGIN_GROUP_ID = "org.apache.maven.plugins";
@@ -43,8 +48,24 @@ public class UpdateFinder {
       final Set<String> localPoms,
       final boolean allowSnapshots,
       final String ignoreDependenciesRegexp) {
+    return this.findAsync(project, localPoms, allowSnapshots, ignoreDependenciesRegexp).join();
+  }
+
+  /**
+   * Same as {@link #find}, but returns as soon as the lookups have been started. Call it for every
+   * project first and wait afterwards, so that the lookups of all projects run together.
+   */
+  public CompletableFuture<List<UpdateCandidate>> findAsync(
+      final MavenProject project,
+      final Set<String> localPoms,
+      final boolean allowSnapshots,
+      final String ignoreDependenciesRegexp) {
     final BomReader bomReader =
-        new BomReader(this.repositorySystem, this.session, project.getRemoteProjectRepositories());
+        new BomReader(
+            VersionLookup.forSession(this.repositorySystem, this.session).getBomCache(),
+            this.repositorySystem,
+            this.session,
+            project.getRemoteProjectRepositories());
     final OriginResolver originResolver = new OriginResolver(project, bomReader);
     final AvailableVersionFinder versionFinder =
         new AvailableVersionFinder(
@@ -53,12 +74,23 @@ public class UpdateFinder {
             project.getRemoteProjectRepositories(),
             allowSnapshots);
 
-    final List<UpdateCandidate> candidates = new ArrayList<>();
+    final List<CompletableFuture<UpdateCandidate>> pending = new ArrayList<>();
     this.findDependencyUpdates(
-        project, localPoms, ignoreDependenciesRegexp, originResolver, versionFinder, candidates);
+        project, localPoms, ignoreDependenciesRegexp, originResolver, versionFinder, pending);
     this.findPluginUpdates(
-        project, localPoms, ignoreDependenciesRegexp, originResolver, versionFinder, candidates);
-    return candidates;
+        project, localPoms, ignoreDependenciesRegexp, originResolver, versionFinder, pending);
+    return CompletableFuture.allOf(pending.toArray(new CompletableFuture<?>[0]))
+        .thenApply(
+            done -> {
+              final List<UpdateCandidate> candidates = new ArrayList<>();
+              for (final CompletableFuture<UpdateCandidate> candidate : pending) {
+                final UpdateCandidate found = candidate.join();
+                if (found != null) {
+                  candidates.add(found);
+                }
+              }
+              return candidates;
+            });
   }
 
   private void findDependencyUpdates(
@@ -67,7 +99,7 @@ public class UpdateFinder {
       final String ignoreDependenciesRegexp,
       final OriginResolver originResolver,
       final AvailableVersionFinder versionFinder,
-      final List<UpdateCandidate> candidates) {
+      final List<CompletableFuture<UpdateCandidate>> candidates) {
     for (final Dependency dependency : project.getDependencies()) {
       final OriginResolver.Resolution resolution =
           originResolver.resolve(dependency.getGroupId(), dependency.getArtifactId());
@@ -82,25 +114,26 @@ public class UpdateFinder {
           ignoreDependenciesRegexp)) {
         continue;
       }
-      final String newestVersion =
-          versionFinder.findNewest(
-              dependency.getGroupId(),
-              dependency.getArtifactId(),
-              dependency.getType(),
-              currentVersion);
-      if (newestVersion == null) {
-        continue;
-      }
       candidates.add(
-          new UpdateCandidate(
-              dependency.getGroupId(),
-              dependency.getArtifactId(),
-              currentVersion,
-              newestVersion,
-              resolution.getOrigin(),
-              localPoms.contains(resolution.getRunLocation()),
-              ArtifactKind.DEPENDENCY,
-              resolution.isVersionProperty()));
+          versionFinder
+              .findNewest(
+                  dependency.getGroupId(),
+                  dependency.getArtifactId(),
+                  dependency.getType(),
+                  currentVersion)
+              .thenApply(
+                  newestVersion ->
+                      newestVersion == null
+                          ? null
+                          : new UpdateCandidate(
+                              dependency.getGroupId(),
+                              dependency.getArtifactId(),
+                              currentVersion,
+                              newestVersion,
+                              resolution.getOrigin(),
+                              localPoms.contains(resolution.getRunLocation()),
+                              ArtifactKind.DEPENDENCY,
+                              resolution.isVersionProperty())));
     }
   }
 
@@ -110,7 +143,7 @@ public class UpdateFinder {
       final String ignoreDependenciesRegexp,
       final OriginResolver originResolver,
       final AvailableVersionFinder versionFinder,
-      final List<UpdateCandidate> candidates) {
+      final List<CompletableFuture<UpdateCandidate>> candidates) {
     for (final Plugin plugin : project.getBuildPlugins()) {
       final String groupId =
           plugin.getGroupId() == null ? DEFAULT_PLUGIN_GROUP_ID : plugin.getGroupId();
@@ -124,21 +157,22 @@ public class UpdateFinder {
           groupId, plugin.getArtifactId(), currentVersion, ignoreDependenciesRegexp)) {
         continue;
       }
-      final String newestVersion =
-          versionFinder.findNewest(groupId, plugin.getArtifactId(), "maven-plugin", currentVersion);
-      if (newestVersion == null) {
-        continue;
-      }
       candidates.add(
-          new UpdateCandidate(
-              groupId,
-              plugin.getArtifactId(),
-              currentVersion,
-              newestVersion,
-              resolution.getOrigin(),
-              localPoms.contains(resolution.getRunLocation()),
-              ArtifactKind.PLUGIN,
-              resolution.isVersionProperty()));
+          versionFinder
+              .findNewest(groupId, plugin.getArtifactId(), "maven-plugin", currentVersion)
+              .thenApply(
+                  newestVersion ->
+                      newestVersion == null
+                          ? null
+                          : new UpdateCandidate(
+                              groupId,
+                              plugin.getArtifactId(),
+                              currentVersion,
+                              newestVersion,
+                              resolution.getOrigin(),
+                              localPoms.contains(resolution.getRunLocation()),
+                              ArtifactKind.PLUGIN,
+                              resolution.isVersionProperty())));
     }
   }
 

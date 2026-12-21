@@ -32,6 +32,10 @@ last thing in the build, after `BUILD SUCCESS`, whatever you run: `mvn package`,
 
 In a multi-module build, all modules are merged into one report.
 
+The lookups for newer versions start as soon as Maven has read the projects and run in the
+background, several at a time, while the build itself runs. A dependency shared by several modules
+is looked up only once. So by the time the build is done, the report is usually ready to print.
+
 The report is not printed, and nothing is looked up, when:
 
 - the build failed,
