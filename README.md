@@ -158,6 +158,17 @@ Or permanently, in the `pom.xml`:
 </plugin>
 ```
 
+## Excluding artifacts
+
+Set the `excludes` property, which `versions-maven-plugin` also reads, to hide artifacts from the
+report and keep them from being updated:
+
+```xml
+<properties>
+  <excludes>org.openapitools:openapi-generator</excludes>
+</properties>
+```
+
 ## How it works
 
 For every dependency actually in effect on the project (`MavenProject.getDependencies()`), the
