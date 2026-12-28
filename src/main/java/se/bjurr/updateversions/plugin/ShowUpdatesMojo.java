@@ -75,6 +75,13 @@ public class ShowUpdatesMojo extends AbstractMojo {
   @Parameter(property = "updateVersions.ignoreDependenciesRegexp", defaultValue = "")
   private String ignoreDependenciesRegexp;
 
+  /**
+   * The same property as in {@code versions-maven-plugin}: comma separated {@code
+   * groupId:artifactId:type:classifier:version} patterns to leave out of the report.
+   */
+  @Parameter(property = "excludes", defaultValue = "")
+  private String excludes;
+
   @Override
   public void execute() {
     if (this.skip) {
@@ -100,7 +107,8 @@ public class ShowUpdatesMojo extends AbstractMojo {
                 this.project,
                 Set.of(UpdateFinder.gav(this.project)),
                 this.allowSnapshots,
-                this.ignoreDependenciesRegexp);
+                this.ignoreDependenciesRegexp,
+                this.excludes);
     final String mvnCommand = WrapperDetector.mvnCommand(this.session.getExecutionRootDirectory());
     this.getLog().info(new ReportPrinter().render(candidates, mvnCommand));
   }

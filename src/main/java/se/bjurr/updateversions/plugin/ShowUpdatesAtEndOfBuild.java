@@ -157,8 +157,10 @@ public class ShowUpdatesAtEndOfBuild extends AbstractMavenLifecycleParticipant {
           Boolean.parseBoolean(setting(session, project, "allowSnapshots", "false"));
       final String ignoreDependenciesRegexp =
           setting(session, project, "ignoreDependenciesRegexp", "");
+      final String excludes = setting(session, project, "excludes", "excludes", "");
       perProject.add(
-          finder.findAsync(project, reactorPoms, allowSnapshots, ignoreDependenciesRegexp));
+          finder.findAsync(
+              project, reactorPoms, allowSnapshots, ignoreDependenciesRegexp, excludes));
     }
     if (perProject.isEmpty()) {
       return CompletableFuture.completedFuture(null);
@@ -184,7 +186,15 @@ public class ShowUpdatesAtEndOfBuild extends AbstractMavenLifecycleParticipant {
       final MavenProject project,
       final String parameter,
       final String defaultValue) {
-    final String property = "updateVersions." + parameter;
+    return setting(session, project, parameter, "updateVersions." + parameter, defaultValue);
+  }
+
+  private static String setting(
+      final MavenSession session,
+      final MavenProject project,
+      final String parameter,
+      final String property,
+      final String defaultValue) {
     final Plugin plugin = project.getPlugin(PLUGIN_KEY);
     if (plugin != null && plugin.getConfiguration() instanceof Xpp3Dom) {
       final Xpp3Dom child = ((Xpp3Dom) plugin.getConfiguration()).getChild(parameter);

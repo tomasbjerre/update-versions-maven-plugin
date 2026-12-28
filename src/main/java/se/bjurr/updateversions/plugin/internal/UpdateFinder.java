@@ -47,8 +47,9 @@ public class UpdateFinder {
       final MavenProject project,
       final Set<String> localPoms,
       final boolean allowSnapshots,
-      final String ignoreDependenciesRegexp) {
-    return this.findAsync(project, localPoms, allowSnapshots, ignoreDependenciesRegexp).join();
+      final String ignoreDependenciesRegexp, final String excludes) {
+    return this.findAsync(project, localPoms, allowSnapshots, ignoreDependenciesRegexp, excludes)
+        .join();
   }
 
   /**
@@ -59,7 +60,7 @@ public class UpdateFinder {
       final MavenProject project,
       final Set<String> localPoms,
       final boolean allowSnapshots,
-      final String ignoreDependenciesRegexp) {
+      final String ignoreDependenciesRegexp, final String excludes) {
     final BomReader bomReader =
         new BomReader(
             VersionLookup.forSession(this.repositorySystem, this.session).getBomCache(),
@@ -76,9 +77,9 @@ public class UpdateFinder {
 
     final List<CompletableFuture<UpdateCandidate>> pending = new ArrayList<>();
     this.findDependencyUpdates(
-        project, localPoms, ignoreDependenciesRegexp, originResolver, versionFinder, pending);
+        project, localPoms, ignoreDependenciesRegexp, excludes, originResolver, versionFinder, pending);
     this.findPluginUpdates(
-        project, localPoms, ignoreDependenciesRegexp, originResolver, versionFinder, pending);
+        project, localPoms, ignoreDependenciesRegexp, excludes, originResolver, versionFinder, pending);
     return CompletableFuture.allOf(pending.toArray(new CompletableFuture<?>[0]))
         .thenApply(
             done -> {
@@ -97,6 +98,7 @@ public class UpdateFinder {
       final MavenProject project,
       final Set<String> localPoms,
       final String ignoreDependenciesRegexp,
+      final String excludes,
       final OriginResolver originResolver,
       final AvailableVersionFinder versionFinder,
       final List<CompletableFuture<UpdateCandidate>> candidates) {
@@ -111,7 +113,14 @@ public class UpdateFinder {
           dependency.getGroupId(),
           dependency.getArtifactId(),
           currentVersion,
-          ignoreDependenciesRegexp)) {
+          ignoreDependenciesRegexp)
+          || ExcludesFilter.isExcluded(
+              dependency.getGroupId(),
+              dependency.getArtifactId(),
+              dependency.getType(),
+              dependency.getClassifier(),
+              currentVersion,
+              excludes)) {
         continue;
       }
       candidates.add(
@@ -141,6 +150,7 @@ public class UpdateFinder {
       final MavenProject project,
       final Set<String> localPoms,
       final String ignoreDependenciesRegexp,
+      final String excludes,
       final OriginResolver originResolver,
       final AvailableVersionFinder versionFinder,
       final List<CompletableFuture<UpdateCandidate>> candidates) {
@@ -154,7 +164,9 @@ public class UpdateFinder {
       }
       final String currentVersion = plugin.getVersion();
       if (IgnoreFilter.isIgnored(
-          groupId, plugin.getArtifactId(), currentVersion, ignoreDependenciesRegexp)) {
+          groupId, plugin.getArtifactId(), currentVersion, ignoreDependenciesRegexp)
+          || ExcludesFilter.isExcluded(
+              groupId, plugin.getArtifactId(), "maven-plugin", null, currentVersion, excludes)) {
         continue;
       }
       candidates.add(
